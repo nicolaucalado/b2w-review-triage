@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: review-triage
+  labels:
+    app: review-triage
+spec:
+  type: ClusterIP
+  selector:
+    app: review-triage
+  ports:
+    - port: 80
+      targetPort: 9696

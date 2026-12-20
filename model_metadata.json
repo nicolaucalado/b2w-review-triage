@@ -1,0 +1,50 @@
+{
+  "model": "tfidf + logistic regression",
+  "target": "would_not_recommend",
+  "threshold": 0.4485,
+  "tfidf_params": {
+    "ngram_range": [
+      1,
+      2
+    ],
+    "max_features": 200000,
+    "min_df": 3
+  },
+  "logreg_params": {
+    "alpha": 0.3,
+    "class_weight": null,
+    "solver": "lbfgs",
+    "max_iter": 1000
+  },
+  "rows": {
+    "raw_rows": 132373,
+    "after_removing_empty_text": 132283,
+    "after_removing_repeated_text": 129541,
+    "train": 77541,
+    "validation": 26954,
+    "test": 25046
+  },
+  "validation_metrics_train_only_model": {
+    "roc_auc": 0.9658,
+    "pr_auc": 0.9235,
+    "f1": 0.8783,
+    "precision": 0.8743,
+    "recall": 0.8823
+  },
+  "test_metrics": {
+    "roc_auc": 0.9673,
+    "pr_auc": 0.9337,
+    "f1": 0.8824,
+    "precision": 0.8809,
+    "recall": 0.884
+  },
+  "model_sha256": "2502f806c311cf4a7f1bd15ba487988f17b91ee3fb62cafad35c0e5e8ae9546f",
+  "data_sha256": "821fb0bf9f7230b0fba4e4f9fadd75a66d1a9ff0b1657810791d33007eb2ab38",
+  "versions": {
+    "python": "3.13.14",
+    "scikit-learn": "1.10.0",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scipy": "1.18.1"
+  }
+}

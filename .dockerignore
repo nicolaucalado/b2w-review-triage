@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+data/
+images/
+k8s/
+scripts/
+notebook.ipynb
+README.md
+.git/
+.gitignore
