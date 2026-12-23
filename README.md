@@ -2,9 +2,9 @@
 
 Capstone 1 of the [Machine Learning Zoomcamp 2026](https://github.com/DataTalksClub/machine-learning-zoomcamp) (DataTalks.Club).
 
-A text-classification service, with a human-friendly web page in Portuguese and a JSON API, that reads a Portuguese product review (title and text) and estimates the probability that its author **would not recommend** the purchase. It is meant to help customer-experience teams (UX research, customer support) read the most critical reviews first.
+A text-classification service, with a human-friendly bilingual web page (Portuguese and English) and a JSON API, that reads a Portuguese product review (title and text) and estimates the probability that its author **would not recommend** the purchase. It is meant to help customer-experience teams (UX research, customer support) read the most critical reviews first.
 
-> **Resumo em português.** Serviço que lê uma avaliação de produto em português e estima a probabilidade de o cliente **não recomendar** a compra, para que equipes de experiência do cliente leiam primeiro as avaliações mais críticas. A v0.2.0 adiciona uma página amigável em português (http://localhost:9696/), com exemplos reais, porcentagem interpretada em quatro faixas, régua com o limiar de 44,85%, explicação dos termos que mais pesaram e gráficos dos termos mais associados a cada resposta. Dados: B2W-Reviews01 (cerca de 130 mil avaliações do Americanas.com). Modelo: TF-IDF + regressão logística, avaliado em produtos nunca vistos no treino (ROC-AUC 0,967; PR-AUC 0,934; F1 0,882). Há API (FastAPI), Docker e deploy em Kubernetes local (kind). O notebook é bilíngue (inglês e português).
+> **Resumo em português.** Serviço que lê uma avaliação de produto em português e estima a probabilidade de o cliente **não recomendar** a compra, para que equipes de experiência do cliente leiam primeiro as avaliações mais críticas. A v0.2.0 adiciona uma página amigável em português e inglês (http://localhost:9696/), com um botão no canto superior direito para trocar de idioma, exemplos reais, porcentagem interpretada em quatro faixas, régua com o limiar de 44,85%, explicação dos termos que mais pesaram e gráficos dos termos mais associados a cada resposta. Os textos da interface são traduzidos; as avaliações e os exemplos permanecem em português. Dados: B2W-Reviews01 (cerca de 130 mil avaliações do Americanas.com). Modelo: TF-IDF + regressão logística, avaliado em produtos nunca vistos no treino (ROC-AUC 0,967; PR-AUC 0,934; F1 0,882). Há API (FastAPI), Docker e deploy em Kubernetes local (kind). O notebook é bilíngue (inglês e português).
 
 ## 1. Problem
 
@@ -29,7 +29,7 @@ curl -L -o data/B2W-Reviews01.csv https://raw.githubusercontent.com/americanas-t
 
 Note: the dataset's own README says the file uses `;` as the delimiter, but the file in the repository is comma-separated. The code reads it with commas.
 
-**Cleaning** (`common.py`): the title and the body are joined into one text; reviews with fewer than 3 characters are removed (90 rows); repeated texts are removed (2,742 rows), because short reviews such as "Ótimo produto" appear many times and copies in both training and test would inflate the scores. This leaves 129,541 reviews, 26.6% of them from customers who would not recommend.
+**Cleaning** (`common.py`): the title and the body are joined into one text; reviews with fewer than 3 characters are removed (90 rows); repeated texts are removed (2,742 rows), because short reviews such as "Ótimo produto" appear many times and copies in both training and test would inflate the scores. This leaves 129,541 reviews, 26.6% of them from customers who would not recommend. The title counts in the web page dropdown are the number of these cleaned reviews with that exact title. The example labelled "most repeated comment" shows the comment body that appears most often in the raw corpus (57 reviews, before duplicate texts are removed); it is shown for illustration only and never used to inflate training or test scores.
 
 **Split.** 60% train, 20% validation, 20% test, **by product**: every product falls in exactly one part, so the model is tested on products it never saw. All choices (features, hyperparameters, threshold) use the validation part only; the test part is scored once.
 
@@ -40,8 +40,8 @@ Note: the dataset's own README says the file uses `;` as the delimiter, but the 
 | `notebook.ipynb` | Bilingual (English/Portuguese) notebook: cleaning, EDA, models, tuning, selection, feature importance, error analysis |
 | `train.py` | Trains the final model and writes `model.bin` and `model_metadata.json` |
 | `predict.py` | Original FastAPI JSON service that loads the model (unchanged since v0.1.0) |
-| `app.py` | Adds the v0.2.0 web page, explanation endpoint, examples and insights to the same FastAPI app |
-| `static/` | Page (HTML, CSS, JavaScript) and the curated real examples (`examples.json`) |
+| `app.py` | Adds the v0.2.0 bilingual web page, explanation endpoint, examples and insights to the same FastAPI app |
+| `static/` | Page (HTML, CSS, JavaScript, Portuguese/English dictionary `i18n.js`) and the curated real examples (`examples.json`) |
 | `common.py` | Download with checksum, cleaning, split and TF-IDF settings shared by the notebook and the scripts |
 | `pyproject.toml`, `uv.lock`, `.python-version` | Dependencies (locked) and Python version |
 | `Dockerfile` | Container image of the service |
@@ -88,11 +88,12 @@ Takes about 30 seconds. It prints the validation and test metrics and writes `mo
 uv run uvicorn app:app --host 0.0.0.0 --port 9696
 ```
 
-Open <http://localhost:9696/> for the web page (Portuguese) and <http://localhost:9696/docs> for the interactive API documentation. The page is served by the same FastAPI app as the original API; `/health` and `/predict` keep working as before. If you only need the JSON API, `uv run uvicorn predict:app --host 0.0.0.0 --port 9696` still works.
+Open <http://localhost:9696/> for the web page and <http://localhost:9696/docs> for the interactive API documentation. The page is served by the same FastAPI app as the original API; `/health` and `/predict` keep working as before. If you only need the JSON API, `uv run uvicorn predict:app --host 0.0.0.0 --port 9696` still works.
 
 #### Web page (v0.2.0)
 
-- Write a title and/or a comment, or pick an example from the two dropdowns: the 20 most frequent titles (with counts after cleaning) and 11 short real reviews covering all four bands. The fields stay editable after choosing an example.
+- **Languages:** the page opens in Portuguese. The button at the top right switches the whole interface to English and back; the choice is remembered in the browser and the English page can also be linked directly as <http://localhost:9696/?lang=en>. Instructions, labels, results, bands, messages and chart captions are translated. Review titles and comments come from the dataset and stay in Portuguese, and the example dropdown labels are translated.
+- Write a title and/or a comment, or pick an example from the two dropdowns: 20 frequent titles in two groups (10 critical and 10 praising, with counts after cleaning) and 11 short real reviews covering all four bands. The fields stay editable after choosing an example.
 - The result card shows the estimated probability, a plain-language band, a gauge with the 44.85% threshold, and whether the review enters the priority reading queue. The gauge and flag use the same raw threshold as `/predict`.
 - **Bands:** Baixa (below 20.00%), Moderada (20.00% to 44.84%), Alta (44.85% to 79.99%) and Muito alta (80.00% or more). The percentage is rounded to two decimals and kept inside its band, so the four bands have no gaps.
 - **Why this result?** lists the terms in that review with the largest weights: `+` pushes toward "would not recommend", `−` pushes toward "would recommend". Values are model weights, not percentages or causes.
@@ -118,7 +119,7 @@ Endpoints in v0.2.0:
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /` | Web page in Portuguese (the v0.2.0 interface) |
+| `GET /` | Web page in Portuguese, with an English version toggled by the top-right button (`?lang=en` opens it directly) |
 | `POST /explain` | Same input as `/predict`, plus the percentage, band and terms for that review |
 | `GET /ui/examples` | Frequent titles and short real examples used by the dropdowns |
 | `GET /ui/insights` | Global terms with the largest weights for each answer, plus test metrics |
@@ -145,7 +146,7 @@ docker build -t review-triage:v0.2.0 .
 docker run --rm -p 9696:9696 review-triage:v0.2.0
 ```
 
-Then open <http://localhost:9696/> for the web page (the API docs stay at `/docs`) and run `python scripts/test_service.py` and `python scripts/test_ui.py` as above. The image uses `python:3.13-slim-bookworm`, installs only the serving dependencies from `uv.lock` (`uv sync --locked --no-dev`) and starts `uvicorn` on port 9696 with `app:app` (page + API).
+Then open <http://localhost:9696/> for the web page (use the top-right button for English; the API docs stay at `/docs`) and run `python scripts/test_service.py` and `python scripts/test_ui.py` as above. The image uses `python:3.13-slim-bookworm`, installs only the serving dependencies from `uv.lock` (`uv sync --locked --no-dev`) and starts `uvicorn` on port 9696 with `app:app` (page + API).
 
 ## 6. Deployment to Kubernetes (local, with kind)
 

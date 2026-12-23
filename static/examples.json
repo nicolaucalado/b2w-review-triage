@@ -2,102 +2,117 @@
   "source": "B2W-Reviews01",
   "source_url": "https://github.com/americanas-tech/b2w-reviews01",
   "attribution": "Exemplos e contagens derivados de B2W-Reviews01 (B2W Digital, CC BY-NC-SA 4.0). Uso não comercial; o arquivo completo não é redistribuído.",
-  "counts_note": "Contagem após a limpeza dos dados (129.541 avaliações únicas).",
+  "attribution_en": "Examples and counts derived from B2W-Reviews01 (B2W Digital, CC BY-NC-SA 4.0). Non-commercial use; the full dataset file is not redistributed.",
+  "counts_note": "Contagem de títulos exatos após a limpeza dos dados (129.541 avaliações únicas).",
+  "counts_note_en": "Counts of exact titles after cleaning the data (129,541 unique reviews).",
   "title_groups": [
     {
       "label": "Críticas frequentes",
+      "label_en": "Frequent complaints",
       "items": [
-        {"value": "Não recebi o produto", "count": 511},
-        {"value": "Péssimo", "count": 465},
-        {"value": "Não gostei", "count": 465},
-        {"value": "Ruim", "count": 262},
-        {"value": "Produto com defeito", "count": 206},
-        {"value": "Propaganda enganosa", "count": 160},
-        {"value": "Não recomendo", "count": 159},
-        {"value": "Péssima qualidade", "count": 143},
-        {"value": "Não funciona", "count": 129},
+        {"value": "Não recebi o produto", "count": 538},
+        {"value": "Não gostei", "count": 473},
+        {"value": "Péssimo", "count": 472},
+        {"value": "Ruim", "count": 270},
+        {"value": "Produto com defeito", "count": 219},
+        {"value": "Propaganda enganosa", "count": 169},
+        {"value": "Não recomendo", "count": 164},
+        {"value": "Péssima qualidade", "count": 145},
+        {"value": "Não funciona", "count": 131},
         {"value": "Horrível", "count": 102}
       ]
     },
     {
       "label": "Elogios frequentes",
+      "label_en": "Frequent praise",
       "items": [
-        {"value": "Muito bom", "count": 2950},
-        {"value": "Excelente", "count": 2552},
-        {"value": "Ótimo produto", "count": 1748},
-        {"value": "Ótimo", "count": 1620},
-        {"value": "Bom", "count": 1277},
-        {"value": "Gostei muito do produto", "count": 1222},
-        {"value": "Gostei", "count": 1172},
-        {"value": "Recomendo", "count": 1017},
-        {"value": "Excelente produto", "count": 964},
-        {"value": "Perfeito", "count": 542}
+        {"value": "Muito bom", "count": 2984},
+        {"value": "Excelente", "count": 2580},
+        {"value": "Ótimo produto", "count": 1764},
+        {"value": "Ótimo", "count": 1638},
+        {"value": "Bom", "count": 1343},
+        {"value": "Gostei muito do produto", "count": 1227},
+        {"value": "Gostei", "count": 1206},
+        {"value": "Recomendo", "count": 1026},
+        {"value": "Excelente produto", "count": 973},
+        {"value": "Perfeito", "count": 548}
       ]
     }
   ],
   "comment_examples": [
     {
       "label": "Elogio — produto excelente e entrega rápida",
+      "label_en": "Praise — excellent product and fast delivery",
       "title": "Produto excelente!",
       "text": "Produto excelente e entrega rápida! Recomendo!!!!!",
       "lean": "positiva"
     },
     {
       "label": "Elogio — superou expectativas",
+      "label_en": "Praise — exceeded expectations",
       "title": "Perfeito",
       "text": "Melhor do que imaginava. Superou minhas expectativas.",
       "lean": "positiva"
     },
     {
       "label": "Elogio — produto como anunciado e entrega rápida",
+      "label_en": "Praise — product as advertised and fast delivery",
       "title": "Gostei do produto",
       "text": "Produto ofereçe o que prometeu no anúncio, entrega muito rapida bem antes do prazo",
       "lean": "positiva"
     },
     {
       "label": "Elogio — bom atendimento e entrega no prazo",
+      "label_en": "Praise — good service and on-time delivery",
       "title": "muito bom",
       "text": "nao tenho nada a reclamar, bom atendimento e entrega dentro do combinado.",
       "lean": "positiva"
     },
     {
-      "label": "Comentário mais repetido — elogio à entrega e à qualidade",
+      "label": "Comentário mais repetido (57 avaliações na base original) — elogio à entrega e à qualidade",
+      "label_en": "Most repeated comment (57 reviews in the original dataset) — praise for delivery and quality",
       "title": "Gostei muito do produto",
       "text": "Entrega super rápida .   Parabéns pela agilidade na entrega e qualidade no produto .",
       "lean": "positiva"
     },
     {
       "label": "Atraso na entrega — produto ok, mas atraso de 15 dias",
+      "label_en": "Late delivery — product ok, but a 15-day delay",
       "title": "Atraso na Entrega",
       "text": "Produto ok,porém mais de 15 dias de atraso na entega do produto.",
       "lean": "negativa"
     },
     {
       "label": "Avaliação mista — básico e propaganda não retrata o produto",
+      "label_en": "Mixed review — basic item and the ad does not match the product",
       "title": "O que achei",
       "text": "Muito básico, gostei mais ou menos.   A aparência da propaganda não retrata o produto.",
       "lean": "mista"
     },
     {
       "label": "Produto não entregue — aguardando transportadora",
+      "label_en": "Product not delivered — waiting for the carrier",
       "title": "Produto não entregue",
       "text": "Produto ainda não foi entregue, aguardando a transportadora fazer o serviço",
       "lean": "negativa"
     },
     {
       "label": "Compra cancelada pela loja",
+      "label_en": "Order cancelled by the store",
       "title": "a loja cancelou a compra",
       "text": "loja ruim cancelou a compra sem solicitaçao de cancelamento e comunicou o cliente",
       "lean": "negativa"
     },
     {
       "label": "Não recebi o produto — entrega não realizada",
+      "label_en": "Product not received — delivery not completed",
       "title": "Não recebi o produto",
       "text": "Não recebi o produto e a transportadora colocou que recebi. Preciso receber esse produto.",
       "lean": "negativa"
     },
     {
       "label": "Descrição errada — produto diferente do anúncio",
+      "label_en": "Wrong description — product different from the ad",
       "title": "Descrição errada",
       "text": "O produto é completamente diferente da descrição e da foto. Não recomendo.",
       "lean": "negativa"

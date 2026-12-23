@@ -1,6 +1,9 @@
 (() => {
   "use strict";
 
+  const I18N = window.REVIEW_I18N || {};
+  const STORAGE_KEY = "review-triage-lang";
+
   const $ = (id) => document.getElementById(id);
 
   const form = $("review-form");
@@ -14,6 +17,7 @@
   const submitButton = $("submit-button");
   const submitLabel = submitButton.querySelector(".btn-label");
   const clearButton = $("clear-button");
+  const langToggle = $("lang-toggle");
 
   const resultCard = $("result-card");
   const resultEmpty = $("result-empty");
@@ -36,36 +40,124 @@
   const insightsNote = $("insights-note");
   const licenseNote = $("license-note");
 
-  const numberFmt = new Intl.NumberFormat("pt-BR");
-  const weightFmt = new Intl.NumberFormat("pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  let lang = initialLanguage();
   let titleExamples = [];
   let commentExamples = [];
+  let examplesData = null;
+  let examplesState = "loading";
+  let insightsData = null;
+  let insightsState = "loading";
+  let lastResult = null;
+  let hasResult = false;
+  let isLoading = false;
+  let errorState = null;
 
-  function formatThreshold(value) {
-    return Number(value).toLocaleString("pt-BR", {
+  function initialLanguage() {
+    try {
+      const fromQuery = new URLSearchParams(window.location.search).get("lang");
+      if (fromQuery === "en" || fromQuery === "pt") {
+        return fromQuery;
+      }
+      const stored = window.localStorage.getItem(STORAGE_KEY);
+      if (stored === "en" || stored === "pt") {
+        return stored;
+      }
+    } catch (error) {
+      // Storage or URL access can be blocked; Portuguese remains the default.
+    }
+    return "pt";
+  }
+
+  function dict() {
+    return I18N[lang] || {};
+  }
+
+  function has(key) {
+    return Object.prototype.hasOwnProperty.call(dict(), key);
+  }
+
+  function t(key, vars) {
+    const template = has(key) ? dict()[key] : key;
+    if (!vars) {
+      return template;
+    }
+    return template.replace(/\{(\w+)\}/g, (match, name) =>
+      Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match
+    );
+  }
+
+  function locale() {
+    return lang === "pt" ? "pt-BR" : "en-US";
+  }
+
+  function formatNumber(value) {
+    return new Intl.NumberFormat(locale()).format(value);
+  }
+
+  function formatDecimal(value) {
+    return Number(value).toLocaleString(locale(), {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
   }
 
-  function formatPercent(value) {
-    return `${Number(value).toLocaleString("pt-BR", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}%`;
+  function formatThreshold(value) {
+    return formatDecimal(value);
   }
 
-  function setError(message) {
-    formError.textContent = message;
-    formError.hidden = !message;
+  function formatPercent(value) {
+    return `${formatDecimal(value)}%`;
+  }
+
+  function renderError() {
+    if (!errorState) {
+      formError.textContent = "";
+      formError.hidden = true;
+      return;
+    }
+    formError.textContent = t(errorState.key, errorState.vars);
+    formError.hidden = false;
+  }
+
+  function setError(key, vars) {
+    errorState = key ? { key, vars } : null;
+    renderError();
   }
 
   function updateCounters() {
-    titleCounter.textContent = `${numberFmt.format(titleInput.value.length)}/300`;
-    textCounter.textContent = `${numberFmt.format(textInput.value.length)}/5.000`;
+    titleCounter.textContent = `${formatNumber(titleInput.value.length)}/300`;
+    textCounter.textContent = `${formatNumber(textInput.value.length)}/${formatNumber(5000)}`;
+  }
+
+  function applyStatic() {
+    document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
+    document.title = t("docTitle");
+
+    document.querySelectorAll("[data-i18n]").forEach((element) => {
+      element.textContent = t(element.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-html]").forEach((element) => {
+      element.innerHTML = t(element.dataset.i18nHtml);
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
+      element.setAttribute("placeholder", t(element.dataset.i18nPlaceholder));
+    });
+    document.querySelectorAll("[data-i18n-aria-label]").forEach((element) => {
+      element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel));
+    });
+    document.querySelectorAll("[data-i18n-title]").forEach((element) => {
+      element.setAttribute("title", t(element.dataset.i18nTitle));
+    });
+    document.querySelectorAll("[data-i18n-content]").forEach((element) => {
+      element.setAttribute("content", t(element.dataset.i18nContent));
+    });
+    document.querySelectorAll("[data-i18n-band]").forEach((element) => {
+      const bandId = element.dataset.i18nBand;
+      const range = document.createElement("span");
+      range.textContent = t(`bands.${bandId}.range`);
+      element.textContent = `${t(`bands.${bandId}.label`)} `;
+      element.appendChild(range);
+    });
   }
 
   function renderTerms(listElement, terms, tone) {
@@ -73,7 +165,7 @@
     if (!Array.isArray(terms) || terms.length === 0) {
       const empty = document.createElement("li");
       empty.className = "term-empty";
-      empty.textContent = "Nenhum termo relevante.";
+      empty.textContent = t("result.noTerms");
       listElement.appendChild(empty);
       return false;
     }
@@ -92,8 +184,8 @@
 
       const weight = document.createElement("span");
       weight.className = "term-weight";
-      weight.textContent = `${tone === "neg" ? "+" : "−"}${weightFmt.format(Math.abs(Number(item.weight) || 0))}`;
-      weight.title = "Peso no modelo (não é porcentagem)";
+      weight.textContent = `${tone === "neg" ? "+" : "−"}${formatDecimal(Math.abs(Number(item.weight) || 0))}`;
+      weight.title = t("result.weightTitle");
 
       row.append(name, weight);
 
@@ -121,10 +213,11 @@
   }
 
   function setLoading(loading) {
-    const examplesReady = titleExamples.length > 0 && commentExamples.length > 0;
+    isLoading = loading;
+    const examplesReady = examplesState === "ready";
     submitButton.disabled = loading;
     submitButton.classList.toggle("is-loading", loading);
-    submitLabel.textContent = loading ? "Analisando..." : "Analisar avaliação";
+    submitLabel.textContent = loading ? t("form.analyzing") : t("form.submit");
     clearButton.disabled = loading;
     titleSelect.disabled = loading || !examplesReady;
     commentSelect.disabled = loading || !examplesReady;
@@ -144,27 +237,39 @@
     resultContent.hidden = false;
     resultContent.className = `band-${data.band.id}`;
 
+    const bandKey = `bands.${data.band.id}`;
+    const bandText = has(`${bandKey}.label`) ? t(`${bandKey}.label`) : data.band.label;
+    const bandRange = has(`${bandKey}.range`) ? t(`${bandKey}.range`) : data.band.range;
+    const bandSummaryText = has(`${bandKey}.summary`)
+      ? t(`${bandKey}.summary`)
+      : data.band.summary;
+
     const percent = Number(data.percent);
+    const threshold = formatThreshold(data.threshold_percent);
     scorePercent.textContent = formatPercent(percent);
-    bandLabel.textContent = `Leitura: ${data.band.label} (${data.band.range})`;
-    bandSummary.textContent = data.band.summary;
+    bandLabel.textContent = t("result.bandLabel", { label: bandText, range: bandRange });
+    bandSummary.textContent = bandSummaryText;
 
     priorityBadge.textContent = data.would_not_recommend
-      ? "Prioridade de leitura"
-      : "Fora da faixa prioritária";
+      ? t("result.flagPriority")
+      : t("result.flagClear");
     priorityBadge.className = `badge ${data.would_not_recommend ? "badge-priority" : "badge-clear"}`;
 
     const markerLeft = Math.max(0, Math.min(100, percent));
     gaugeMarker.style.left = `${markerLeft}%`;
     gauge.setAttribute(
       "aria-label",
-      `Probabilidade estimada de ${formatPercent(percent)} de não recomendar. Leitura ${data.band.label}. Limiar em ${formatThreshold(data.threshold_percent)}%.`
+      t("result.gaugeAria", {
+        percent: formatPercent(percent),
+        label: bandText,
+        threshold,
+      })
     );
 
-    const threshold = formatThreshold(data.threshold_percent);
-    thresholdNote.textContent = data.would_not_recommend
-      ? `Probabilidade acima do limiar de ${threshold}%: a avaliação entra na fila de leitura prioritária.`
-      : `Probabilidade abaixo do limiar de ${threshold}%: a avaliação fica fora da fila prioritária.`;
+    thresholdNote.textContent = t(
+      data.would_not_recommend ? "result.noteAbove" : "result.noteBelow",
+      { threshold }
+    );
 
     const hasPositive = renderTerms(positiveTerms, data.positive_terms, "neg");
     const hasNegative = renderTerms(negativeTerms, data.negative_terms, "pos");
@@ -173,67 +278,139 @@
     termsEmpty.hidden = hasTerms;
   }
 
-  function populateExamples(data) {
-    titleExamples = [];
+  function renderExamplesOptions() {
     titleSelect.innerHTML = "";
-    titleSelect.add(new Option("Escolha um título...", ""));
-    (data.title_groups || []).forEach((group) => {
-      const optgroup = document.createElement("optgroup");
-      optgroup.label = group.label;
-      (group.items || []).forEach((item) => {
-        const index = titleExamples.push(item) - 1;
-        optgroup.appendChild(
-          new Option(`${item.value} (${numberFmt.format(item.count)})`, String(index))
-        );
-      });
-      titleSelect.appendChild(optgroup);
-    });
-    titleSelect.disabled = false;
-
-    commentExamples = [];
     commentSelect.innerHTML = "";
-    commentSelect.add(new Option("Escolha um comentário...", ""));
-    (data.comment_examples || []).forEach((item) => {
-      const index = commentExamples.push(item) - 1;
-      commentSelect.add(new Option(item.label, String(index)));
-    });
-    commentSelect.disabled = false;
+    titleExamples = [];
+    commentExamples = [];
 
-    if (data.attribution) {
-      licenseNote.textContent = data.attribution;
+    if (examplesState === "ready" && examplesData) {
+      titleSelect.add(new Option(t("examples.titlePlaceholder"), ""));
+      (examplesData.title_groups || []).forEach((group) => {
+        const optgroup = document.createElement("optgroup");
+        optgroup.label = lang === "en" && group.label_en ? group.label_en : group.label;
+        (group.items || []).forEach((item) => {
+          const index = titleExamples.push(item) - 1;
+          optgroup.appendChild(
+            new Option(`${item.value} (${formatNumber(item.count)})`, String(index))
+          );
+        });
+        titleSelect.appendChild(optgroup);
+      });
+
+      commentSelect.add(new Option(t("examples.commentPlaceholder"), ""));
+      (examplesData.comment_examples || []).forEach((item) => {
+        const index = commentExamples.push(item) - 1;
+        const label = lang === "en" && item.label_en ? item.label_en : item.label;
+        commentSelect.add(new Option(label, String(index)));
+      });
+
+      licenseNote.textContent =
+        lang === "en" && examplesData.attribution_en
+          ? examplesData.attribution_en
+          : examplesData.attribution;
+    } else {
+      const loading = examplesState === "loading";
+      const titleKey = loading ? "examples.loadingTitle" : "examples.errorTitle";
+      const commentKey = loading ? "examples.loadingComment" : "examples.errorComment";
+      titleSelect.add(new Option(t(titleKey), ""));
+      commentSelect.add(new Option(t(commentKey), ""));
+    }
+
+    titleSelect.disabled = isLoading || examplesState !== "ready";
+    commentSelect.disabled = isLoading || examplesState !== "ready";
+  }
+
+  function renderInsights() {
+    globalPositive.innerHTML = "";
+    globalNegative.innerHTML = "";
+    if (insightsState === "ready" && insightsData) {
+      renderTerms(globalPositive, insightsData.positive_terms, "neg");
+      renderTerms(globalNegative, insightsData.negative_terms, "pos");
+      const baseNote =
+        lang === "en" && insightsData.note_en ? insightsData.note_en : insightsData.note;
+      if (baseNote) {
+        insightsNote.textContent = `${baseNote} ${t("insights.noteSuffix")}`;
+      }
+    } else if (insightsState === "error") {
+      const item = document.createElement("li");
+      item.className = "term-empty";
+      item.textContent = t("insights.loadError");
+      globalPositive.appendChild(item);
+      insightsNote.textContent = "";
+    }
+  }
+
+  function applyLanguage(nextLang, options = {}) {
+    const { persist = true, updateUrl = true } = options;
+    lang = nextLang === "en" ? "en" : "pt";
+
+    if (persist) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, lang);
+      } catch (error) {
+        // The page still switches language when storage is unavailable.
+      }
+    }
+    if (updateUrl) {
+      try {
+        const url = new URL(window.location.href);
+        if (lang === "en") {
+          url.searchParams.set("lang", "en");
+        } else {
+          url.searchParams.delete("lang");
+        }
+        window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+      } catch (error) {
+        // URL rewriting is only a convenience for sharing the English page.
+      }
+    }
+
+    applyStatic();
+    updateCounters();
+    renderError();
+    submitLabel.textContent = isLoading ? t("form.analyzing") : t("form.submit");
+    renderExamplesOptions();
+    renderInsights();
+    if (hasResult && lastResult && !isLoading) {
+      renderResult(lastResult);
     }
   }
 
   async function loadExamples() {
+    examplesState = "loading";
+    renderExamplesOptions();
     try {
       const response = await fetch("/ui/examples");
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      populateExamples(await response.json());
+      examplesData = await response.json();
+      examplesState = "ready";
     } catch (error) {
-      titleSelect.options[0].textContent = "Não foi possível carregar os exemplos";
-      commentSelect.options[0].textContent = "Não foi possível carregar os exemplos";
+      examplesState = "error";
     }
+    renderExamplesOptions();
   }
 
   async function loadInsights() {
+    insightsState = "loading";
     try {
       const response = await fetch("/ui/insights");
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      const data = await response.json();
-      renderTerms(globalPositive, data.positive_terms, "neg");
-      renderTerms(globalNegative, data.negative_terms, "pos");
-      if (data.note) {
-        insightsNote.textContent = `${data.note} Termos como o modelo os lê, com acentos restaurados apenas para leitura.`;
-      }
+      insightsData = await response.json();
+      insightsState = "ready";
     } catch (error) {
-      globalPositive.innerHTML = '<li class="term-empty">Não foi possível carregar os gráficos.</li>';
-      globalNegative.innerHTML = "";
+      insightsState = "error";
     }
+    renderInsights();
   }
+
+  langToggle.addEventListener("click", () => {
+    applyLanguage(lang === "pt" ? "en" : "pt");
+  });
 
   titleSelect.addEventListener("change", () => {
     if (titleSelect.value === "") {
@@ -273,6 +450,8 @@
     commentSelect.value = "";
     updateCounters();
     setError("");
+    hasResult = false;
+    lastResult = null;
     showEmpty();
     titleInput.focus();
   });
@@ -284,11 +463,13 @@
     setError("");
 
     if (title.length + text.length < 3) {
-      setError("Escreva pelo menos 3 caracteres no título ou no comentário.");
+      setError("form.errorMin");
       titleInput.focus();
       return;
     }
 
+    hasResult = false;
+    lastResult = null;
     setLoading(true);
     try {
       const payload = {};
@@ -303,11 +484,9 @@
 
       if (!response.ok) {
         if (response.status === 422) {
-          setError(
-            "Não foi possível analisar: escreva pelo menos 3 caracteres e respeite os limites de 300 caracteres no título e 5.000 no comentário."
-          );
+          setError("form.errorUnprocessable");
         } else {
-          setError(`O serviço respondeu com erro (${response.status}). Tente novamente.`);
+          setError("form.errorService", { status: response.status });
         }
         setLoading(false);
         showEmpty();
@@ -315,19 +494,25 @@
       }
 
       const data = await response.json();
+      lastResult = data;
+      hasResult = true;
       renderResult(data);
       setLoading(false);
       if (window.matchMedia("(max-width: 900px)").matches) {
         resultCard.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     } catch (error) {
-      setError("Não foi possível conectar ao serviço. Verifique se ele está rodando e tente novamente.");
+      setError("form.errorConnection");
       setLoading(false);
       showEmpty();
     }
   });
 
-  updateCounters();
+  window.addEventListener("popstate", () => {
+    applyLanguage(initialLanguage(), { persist: false, updateUrl: false });
+  });
+
+  applyLanguage(lang, { persist: false, updateUrl: false });
   loadExamples();
   loadInsights();
 })();

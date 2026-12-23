@@ -1,4 +1,4 @@
-"""Check the v0.2.0 web interface, examples, insights and explanation endpoint.
+"""Check the v0.2.0 web interface (Portuguese and English), examples, insights and /explain.
 
 Usage:
     python scripts/test_ui.py                        # http://localhost:9696
@@ -47,11 +47,29 @@ assert status == 200 and "text/html" in content_type
 assert 'lang="pt-BR"' in html
 assert "Triagem de avaliações" in html and 'id="review-form"' in html
 assert "20% a 44,84%" in html and "44,85% a 79,99%" in html
+assert 'id="lang-toggle"' in html and "English" in html
+assert "/static/i18n.js" in html and "/static/app.js" in html
 
-for asset in ("/static/styles.css", "/static/app.js"):
+for asset in ("/static/styles.css", "/static/i18n.js", "/static/app.js"):
     status, content_type, body = request(asset)
     print(f"GET {asset} -> {status} {content_type}")
     assert status == 200 and body
+
+_, _, i18n_body = request("/static/i18n.js")
+i18n_text = i18n_body.decode("utf-8")
+assert "window.REVIEW_I18N" in i18n_text
+assert "Review triage" in i18n_text and "How to read the result" in i18n_text
+assert "Português" in i18n_text and "Switch to Portuguese" in i18n_text
+
+_, _, app_body = request("/static/app.js")
+app_text = app_body.decode("utf-8")
+assert 'lang-toggle' in app_text and 'initialLanguage' in app_text
+
+status, content_type, body = request("/?lang=en")
+english_html = body.decode("utf-8")
+print(f"GET /?lang=en -> {status} {content_type}")
+assert status == 200 and "text/html" in content_type
+assert 'id="lang-toggle"' in english_html and "/static/i18n.js" in english_html
 
 status, examples = get_json("/ui/examples")
 print(f"GET /ui/examples -> {status} | title groups={len(examples['title_groups'])} | comments={len(examples['comment_examples'])}")
@@ -59,12 +77,22 @@ assert status == 200
 assert len(examples["title_groups"]) == 2
 assert sum(len(group["items"]) for group in examples["title_groups"]) == 20
 assert len(examples["comment_examples"]) == 11
-assert "B2W" in examples["attribution"]
+assert "B2W" in examples["attribution"] and "B2W" in examples["attribution_en"]
+assert examples["counts_note"] and examples["counts_note_en"]
+assert all(group.get("label_en") for group in examples["title_groups"])
+for group in examples["title_groups"]:
+    counts = [item["count"] for item in group["items"]]
+    assert all(count > 0 for count in counts)
+    assert counts == sorted(counts, reverse=True)
+assert all(item.get("label_en") and item["title"] and item["text"] for item in examples["comment_examples"])
+assert all(item["label"] and item["label"] != item["label_en"] for item in examples["comment_examples"])
 
 status, insights = get_json("/ui/insights")
 print(f"GET /ui/insights -> {status} | positive={len(insights['positive_terms'])} | negative={len(insights['negative_terms'])}")
 assert status == 200
 assert len(insights["positive_terms"]) == 10 and len(insights["negative_terms"]) == 10
+assert insights["note"] and insights["note_en"]
+assert "not a percentage" in insights["note_en"] and "not causation" in insights["note_en"]
 assert all(item["weight"] > 0 and item["display"] for item in insights["positive_terms"])
 assert all(item["weight"] < 0 and item["display"] for item in insights["negative_terms"])
 assert [item["weight"] for item in insights["positive_terms"]] == sorted(

@@ -3,7 +3,7 @@
 The existing API from ``predict.py`` stays untouched. This module reuses the same
 model, review validation and threshold, and adds:
 
-- ``GET /``            the human-friendly page (Portuguese)
+- ``GET /``            the human-friendly page (Portuguese and English)
 - ``POST /explain``    prediction plus a plain-language band and term weights
 - ``GET /ui/examples`` frequent titles and short real review examples
 - ``GET /ui/insights`` global terms with the largest weights for each answer
@@ -265,8 +265,14 @@ def ui_insights() -> dict[str, Any]:
         "positive_terms": _global_terms(POSITIVE_ORDER),
         "negative_terms": _global_terms(NEGATIVE_ORDER),
         "note": (
-            "Peso aprendido nos dados de treino. Quanto maior a barra, maior o peso da palavra "
-            "ou expressão no modelo. Associação não é causa; o peso não é uma porcentagem."
+            "Peso aprendido nos dados de treino. O tamanho da barra é relativo ao maior peso de cada "
+            "lista; o peso não é uma porcentagem. Associação não é causa; o modelo lê o texto, não a "
+            "intenção de quem escreveu."
+        ),
+        "note_en": (
+            "Weight learned from the training data. Bar length is relative to the largest weight in "
+            "each list; the weight is not a percentage. Association is not causation; the model reads "
+            "the text, not the writer's intent."
         ),
     }
 
