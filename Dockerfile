@@ -13,7 +13,8 @@ WORKDIR /app
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --locked --no-dev --no-install-project
 
-COPY common.py predict.py model.bin model_metadata.json ./
+COPY common.py predict.py app.py model.bin model_metadata.json ./
+COPY static ./static
 
 EXPOSE 9696
-CMD ["uvicorn", "predict:app", "--host", "0.0.0.0", "--port", "9696"]
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "9696"]

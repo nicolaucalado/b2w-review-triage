@@ -5,8 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-IMAGE=review-triage:v1
-CLUSTER=review-triage
+IMAGE=review-triage:v0.2.0
+CLUSTER=review-triage-v02
 
 docker build -t "$IMAGE" .
 
@@ -29,3 +29,4 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 python scripts/test_service.py http://localhost:8080
+python scripts/test_ui.py http://localhost:8080

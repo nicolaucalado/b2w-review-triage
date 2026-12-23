@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Veja a probabilidade estimada de uma avaliação de produto indicar que o cliente não recomendaria a compra, com os termos que mais pesaram no resultado.">
+  <title>Triagem de avaliações · v0.2.0</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#analise">Ir para o formulário</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">RT</span>
+        <div>
+          <p class="eyebrow">Machine Learning Zoomcamp 2026</p>
+          <h1>Triagem de avaliações</h1>
+        </div>
+      </div>
+      <span class="version-badge" title="Versão da interface">v0.2.0</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro" aria-labelledby="intro-title">
+      <h2 id="intro-title">Qual a chance de este cliente <span class="accent">não recomendar</span> a compra?</h2>
+      <p>Escreva o título e o comentário de uma avaliação — ou escolha um exemplo — e veja a probabilidade estimada pelo modelo, com os termos que mais pesaram. Use o resultado para <strong>priorizar a leitura</strong> das avaliações mais críticas.</p>
+    </section>
+
+    <div class="layout">
+      <section class="card form-card" id="analise" aria-labelledby="form-title">
+        <h2 id="form-title">Avaliação</h2>
+        <form id="review-form" novalidate>
+          <div class="field">
+            <label for="example-title">Escolher um título frequente <span class="optional">(opcional)</span></label>
+            <select id="example-title" disabled>
+              <option value="">Carregando exemplos...</option>
+            </select>
+            <p class="hint">Preenche o campo de título; você pode editar depois.</p>
+          </div>
+
+          <div class="field">
+            <label for="title">Título da avaliação</label>
+            <input id="title" name="title" type="text" maxlength="300" autocomplete="off" placeholder="Ex.: Não recomendo" aria-describedby="title-hint title-counter">
+            <div class="field-meta">
+              <span class="hint" id="title-hint">Opcional. Até 300 caracteres.</span>
+              <span id="title-counter" class="counter" aria-hidden="true">0/300</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="example-comment">Escolher um comentário de exemplo <span class="optional">(opcional)</span></label>
+            <select id="example-comment" disabled>
+              <option value="">Carregando exemplos...</option>
+            </select>
+            <p class="hint">Exemplos reais curtos; preenchem título e comentário.</p>
+          </div>
+
+          <div class="field">
+            <label for="text">Comentário da avaliação</label>
+            <textarea id="text" name="text" rows="5" maxlength="5000" placeholder="Ex.: Chegou quebrado e o suporte não respondeu." aria-describedby="text-hint text-counter"></textarea>
+            <div class="field-meta">
+              <span class="hint" id="text-hint">Opcional. Até 5.000 caracteres.</span>
+              <span id="text-counter" class="counter" aria-hidden="true">0/5.000</span>
+            </div>
+          </div>
+
+          <p id="form-error" class="form-error" role="alert" hidden></p>
+
+          <div class="actions">
+            <button type="submit" id="submit-button" class="btn btn-primary">
+              <span class="btn-spinner" aria-hidden="true"></span>
+              <span class="btn-label">Analisar avaliação</span>
+            </button>
+            <button type="button" id="clear-button" class="btn btn-ghost">Limpar</button>
+          </div>
+          <p class="privacy-note">Nada é salvo: o texto é enviado apenas para o serviço local em execução.</p>
+        </form>
+      </section>
+
+      <section class="card result-card" id="result-card" aria-labelledby="result-title" aria-live="polite" aria-atomic="true">
+        <h2 id="result-title" class="sr-only">Resultado da análise</h2>
+
+        <div id="result-empty" class="result-empty">
+          <svg class="empty-icon" viewBox="0 0 64 64" role="img" aria-label="Documento com lupa">
+            <rect x="13" y="9" width="32" height="42" rx="4" fill="#e8efff" stroke="#1d4ed8" stroke-width="2.5"/>
+            <path d="M20 21h18M20 28h14M20 35h10" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="43" cy="42" r="8" fill="#fff" stroke="#1d4ed8" stroke-width="2.5"/>
+            <path d="M49 48l7 7" stroke="#1d4ed8" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <p class="empty-title">Seu resultado aparece aqui.</p>
+          <p>Escolha um exemplo ou escreva uma avaliação e clique em <strong>Analisar avaliação</strong>.</p>
+        </div>
+
+        <div id="result-loading" class="result-loading" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <p>Analisando a avaliação...</p>
+        </div>
+
+        <div id="result-content" hidden>
+          <div class="result-top">
+            <span id="priority-badge" class="badge"></span>
+          </div>
+
+          <div class="score-row">
+            <div class="score-number" id="score-percent">0%</div>
+            <div class="score-copy">
+              <p class="score-label">probabilidade estimada de <strong>não recomendar</strong></p>
+              <p id="band-label" class="band-label"></p>
+            </div>
+          </div>
+          <p id="band-summary" class="band-summary"></p>
+
+          <div class="gauge" id="gauge" role="img" aria-label="Régua de probabilidade de 0 a 100%">
+            <div class="gauge-track" aria-hidden="true">
+              <div class="gauge-zone zone-low" style="width:20%"></div>
+              <div class="gauge-zone zone-moderate" style="width:24.85%"></div>
+              <div class="gauge-zone zone-high" style="width:35.15%"></div>
+              <div class="gauge-zone zone-veryhigh" style="width:20%"></div>
+            </div>
+            <div class="gauge-threshold" style="left:44.85%" aria-hidden="true"><span>limiar 44,85%</span></div>
+            <div class="gauge-marker" id="gauge-marker" style="left:0%" aria-hidden="true"></div>
+            <div class="gauge-scale" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
+          </div>
+          <p class="threshold-note" id="threshold-note"></p>
+
+          <details class="explain" open>
+            <summary>Por que esse resultado?</summary>
+            <p class="explain-intro">Estes são os termos do texto que mais pesaram no modelo. O sinal + puxa para não recomendar; o sinal − puxa para recomendar. Barra maior = maior peso. O modelo não entende causas nem intenção; ele aprendeu associações nos dados.</p>
+            <div class="terms-grid" id="terms-grid">
+              <div>
+                <h3 class="terms-title terms-title-neg">Puxaram para <span>não recomendar</span></h3>
+                <ul id="positive-terms" class="term-list"></ul>
+              </div>
+              <div>
+                <h3 class="terms-title terms-title-pos">Puxaram para <span>recomendar</span></h3>
+                <ul id="negative-terms" class="term-list"></ul>
+              </div>
+            </div>
+            <p class="terms-empty" id="terms-empty" hidden>Não há termos suficientes para explicar esta avaliação.</p>
+          </details>
+
+          <p class="disclaimer">É uma estimativa estatística, não um veredito. Use para priorizar a leitura, não para decidir sozinho.</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="card insights-card" aria-labelledby="insights-title">
+      <div class="section-heading">
+        <h2 id="insights-title">O que o modelo associa a cada resposta</h2>
+        <p>Peso aprendido nos dados de treino para palavras e expressões. Associação não é causa; e o modelo lê o texto, não a intenção de quem escreveu.</p>
+      </div>
+      <div class="insights-grid" id="insights-grid">
+        <div>
+          <h3 class="terms-title terms-title-neg">Mais associadas a <span>não recomendar</span></h3>
+          <ul id="global-positive" class="term-list term-list-global"></ul>
+        </div>
+        <div>
+          <h3 class="terms-title terms-title-pos">Mais associadas a <span>recomendar</span></h3>
+          <ul id="global-negative" class="term-list term-list-global"></ul>
+        </div>
+      </div>
+      <p class="hint" id="insights-note">Peso do modelo (não é porcentagem). Termos como o modelo os lê, com acentos restaurados apenas para leitura.</p>
+    </section>
+
+    <section class="howto" aria-labelledby="howto-title">
+      <h2 id="howto-title">Como ler o resultado</h2>
+      <div class="bands-grid">
+        <article class="band-card band-card-low">
+          <h3>Baixa <span>abaixo de 20%</span></h3>
+          <p>Poucos sinais de insatisfação. Fora da fila prioritária.</p>
+        </article>
+        <article class="band-card band-card-moderate">
+          <h3>Moderada <span>20% a 44,84%</span></h3>
+          <p>Alguns sinais de insatisfação, mas abaixo do limiar. Fora da fila prioritária.</p>
+        </article>
+        <article class="band-card band-card-high">
+          <h3>Alta <span>44,85% a 79,99%</span></h3>
+          <p>Sinais suficientes para priorizar a leitura.</p>
+        </article>
+        <article class="band-card band-card-veryhigh">
+          <h3>Muito alta <span>80% ou mais</span></h3>
+          <p>Sinais fortes de insatisfação. Ler primeiro.</p>
+        </article>
+      </div>
+
+      <details class="limits">
+        <summary>Limites importantes</summary>
+        <ul>
+          <li>O modelo foi treinado com avaliações do Americanas.com de 2018; pode errar em textos atuais, irônicos ou muito diferentes.</li>
+          <li>O limiar de 44,85% foi escolhido na validação para equilibrar precisão e recall. A partir dele, a avaliação entra na fila prioritária.</li>
+          <li>A nota de 1 a 5 estrelas não é usada como entrada; o modelo lê apenas título e comentário.</li>
+          <li>O resultado é uma probabilidade estimada, não uma certeza. Há avaliações em que o texto e a resposta do cliente se contradizem.</li>
+        </ul>
+      </details>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Projeto de estudo • Machine Learning Zoomcamp 2026 • <a href="/docs">Documentação técnica da API</a></p>
+      <p class="fine-print" id="license-note">Exemplos e estatísticas usam o B2W-Reviews01 (B2W Digital, CC BY-NC-SA 4.0); o arquivo completo não é redistribuído.</p>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -2,9 +2,9 @@
 
 Capstone 1 of the [Machine Learning Zoomcamp 2026](https://github.com/DataTalksClub/machine-learning-zoomcamp) (DataTalks.Club).
 
-A text-classification service that reads a Portuguese product review (title and text) and estimates the probability that its author **would not recommend** the purchase. It is meant to help customer-experience teams (UX research, customer support) read the most critical reviews first.
+A text-classification service, with a human-friendly web page in Portuguese and a JSON API, that reads a Portuguese product review (title and text) and estimates the probability that its author **would not recommend** the purchase. It is meant to help customer-experience teams (UX research, customer support) read the most critical reviews first.
 
-> **Resumo em português.** Serviço que lê uma avaliação de produto em português e estima a probabilidade de o cliente **não recomendar** a compra, para que equipes de experiência do cliente leiam primeiro as avaliações mais críticas. Dados: B2W-Reviews01 (cerca de 130 mil avaliações do Americanas.com). Modelo: TF-IDF + regressão logística, avaliado em produtos nunca vistos no treino (ROC-AUC 0,967; PR-AUC 0,934; F1 0,882). Há API (FastAPI), Docker e deploy em Kubernetes local (kind). O notebook é bilíngue (inglês e português).
+> **Resumo em português.** Serviço que lê uma avaliação de produto em português e estima a probabilidade de o cliente **não recomendar** a compra, para que equipes de experiência do cliente leiam primeiro as avaliações mais críticas. A v0.2.0 adiciona uma página amigável em português (http://localhost:9696/), com exemplos reais, porcentagem interpretada em quatro faixas, régua com o limiar de 44,85%, explicação dos termos que mais pesaram e gráficos dos termos mais associados a cada resposta. Dados: B2W-Reviews01 (cerca de 130 mil avaliações do Americanas.com). Modelo: TF-IDF + regressão logística, avaliado em produtos nunca vistos no treino (ROC-AUC 0,967; PR-AUC 0,934; F1 0,882). Há API (FastAPI), Docker e deploy em Kubernetes local (kind). O notebook é bilíngue (inglês e português).
 
 ## 1. Problem
 
@@ -39,13 +39,16 @@ Note: the dataset's own README says the file uses `;` as the delimiter, but the 
 |---|---|
 | `notebook.ipynb` | Bilingual (English/Portuguese) notebook: cleaning, EDA, models, tuning, selection, feature importance, error analysis |
 | `train.py` | Trains the final model and writes `model.bin` and `model_metadata.json` |
-| `predict.py` | FastAPI web service that loads the model |
+| `predict.py` | Original FastAPI JSON service that loads the model (unchanged since v0.1.0) |
+| `app.py` | Adds the v0.2.0 web page, explanation endpoint, examples and insights to the same FastAPI app |
+| `static/` | Page (HTML, CSS, JavaScript) and the curated real examples (`examples.json`) |
 | `common.py` | Download with checksum, cleaning, split and TF-IDF settings shared by the notebook and the scripts |
 | `pyproject.toml`, `uv.lock`, `.python-version` | Dependencies (locked) and Python version |
 | `Dockerfile` | Container image of the service |
 | `k8s/deployment.yaml`, `k8s/service.yaml` | Kubernetes manifests (tested with kind) |
-| `scripts/test_service.py` | Sends example reviews to a running service |
-| `scripts/run_kind.sh` | Builds the image, creates a kind cluster, deploys and tests |
+| `scripts/test_service.py` | Sends example reviews to the running API (`/health`, `/predict`) |
+| `scripts/test_ui.py` | Checks the web page, the examples, the insights and `/explain` |
+| `scripts/run_kind.sh` | Builds the image, creates a kind cluster, deploys and runs both test scripts |
 | `images/` | Screenshots of the service running in Docker and in Kubernetes |
 
 ## 4. How to run
@@ -82,10 +85,22 @@ Takes about 30 seconds. It prints the validation and test metrics and writes `mo
 ### Serve locally
 
 ```bash
-uv run uvicorn predict:app --host 0.0.0.0 --port 9696
+uv run uvicorn app:app --host 0.0.0.0 --port 9696
 ```
 
-Interactive documentation: <http://localhost:9696/docs>. In another terminal:
+Open <http://localhost:9696/> for the web page (Portuguese) and <http://localhost:9696/docs> for the interactive API documentation. The page is served by the same FastAPI app as the original API; `/health` and `/predict` keep working as before. If you only need the JSON API, `uv run uvicorn predict:app --host 0.0.0.0 --port 9696` still works.
+
+#### Web page (v0.2.0)
+
+- Write a title and/or a comment, or pick an example from the two dropdowns: the 20 most frequent titles (with counts after cleaning) and 11 short real reviews covering all four bands. The fields stay editable after choosing an example.
+- The result card shows the estimated probability, a plain-language band, a gauge with the 44.85% threshold, and whether the review enters the priority reading queue. The gauge and flag use the same raw threshold as `/predict`.
+- **Bands:** Baixa (below 20.00%), Moderada (20.00% to 44.84%), Alta (44.85% to 79.99%) and Muito alta (80.00% or more). The percentage is rounded to two decimals and kept inside its band, so the four bands have no gaps.
+- **Why this result?** lists the terms in that review with the largest weights: `+` pushes toward "would not recommend", `−` pushes toward "would recommend". Values are model weights, not percentages or causes.
+- **Panorama:** the ten single words or word pairs with the largest positive and negative weights in the trained model, with the same caveat: association, not causation.
+
+> The number is an **estimated probability**, not a frequency of a "reason" and not a verdict. The model reads words and word pairs; it does not understand intent, irony or product context. Use the result to order reading, not to decide alone.
+
+The original JSON API is unchanged:
 
 ```bash
 curl -X POST http://localhost:9696/predict \
@@ -99,12 +114,26 @@ Example answer:
 {"would_not_recommend": true, "probability": 0.9974, "threshold": 0.4485, "model": "tfidf + logistic regression"}
 ```
 
-Endpoints: `GET /health` and `POST /predict` (`title` and `text` are both optional, but together they need at least 3 characters; longer than 300 and 5000 characters respectively is rejected with 422). `predict.py` refuses to load `model.bin` if its SHA-256 differs from `model_metadata.json`, because loading a pickle file runs code.
+Endpoints in v0.2.0:
 
-To run a set of example calls and checks:
+| Endpoint | Purpose |
+|---|---|
+| `GET /` | Web page in Portuguese (the v0.2.0 interface) |
+| `POST /explain` | Same input as `/predict`, plus the percentage, band and terms for that review |
+| `GET /ui/examples` | Frequent titles and short real examples used by the dropdowns |
+| `GET /ui/insights` | Global terms with the largest weights for each answer, plus test metrics |
+| `GET /health` | Health check (unchanged) |
+| `POST /predict` | Original prediction endpoint (unchanged) |
+| `GET /docs` | Interactive OpenAPI documentation |
+
+`title` and `text` are both optional in `/predict` and `/explain`, but together they need at least 3 characters; longer than 300 and 5000 characters respectively is rejected with 422. `predict.py` refuses to load `model.bin` if its SHA-256 differs from `model_metadata.json`, because loading a pickle file runs code.
+
+To run the checks against a running service:
 
 ```bash
 python scripts/test_service.py            # http://localhost:9696 by default
+python scripts/test_ui.py                 # web page, examples, insights and /explain
+python scripts/test_ui.py http://localhost:8080
 ```
 
 ## 5. Docker
@@ -112,11 +141,11 @@ python scripts/test_service.py            # http://localhost:9696 by default
 Run `uv run python train.py` first: the image copies `model.bin` and `model_metadata.json`.
 
 ```bash
-docker build -t review-triage:v1 .
-docker run --rm -p 9696:9696 review-triage:v1
+docker build -t review-triage:v0.2.0 .
+docker run --rm -p 9696:9696 review-triage:v0.2.0
 ```
 
-Then call the service as above (or `python scripts/test_service.py`). The image uses `python:3.13-slim-bookworm`, installs only the serving dependencies from `uv.lock` (`uv sync --locked --no-dev`) and starts `uvicorn` on port 9696.
+Then open <http://localhost:9696/> for the web page (the API docs stay at `/docs`) and run `python scripts/test_service.py` and `python scripts/test_ui.py` as above. The image uses `python:3.13-slim-bookworm`, installs only the serving dependencies from `uv.lock` (`uv sync --locked --no-dev`) and starts `uvicorn` on port 9696 with `app:app` (page + API).
 
 ## 6. Deployment to Kubernetes (local, with kind)
 
@@ -129,9 +158,9 @@ bash scripts/run_kind.sh
 Step by step:
 
 ```bash
-docker build -t review-triage:v1 .
-kind create cluster --name review-triage
-kind load docker-image review-triage:v1 --name review-triage
+docker build -t review-triage:v0.2.0 .
+kind create cluster --name review-triage-v02
+kind load docker-image review-triage:v0.2.0 --name review-triage-v02
 kubectl apply -f k8s/deployment.yaml -f k8s/service.yaml
 kubectl rollout status deployment/review-triage
 kubectl get pods,svc -l app=review-triage
@@ -139,9 +168,10 @@ kubectl get pods,svc -l app=review-triage
 kubectl port-forward svc/review-triage 8080:80
 # in another terminal
 python scripts/test_service.py http://localhost:8080
+python scripts/test_ui.py http://localhost:8080
 ```
 
-The Deployment runs 2 replicas with resource requests and limits and readiness and liveness probes on `/health`; the Service exposes port 80 inside the cluster and forwards to port 9696 of the pods. Delete the cluster with `kind delete cluster --name review-triage`.
+The Deployment runs 2 replicas with resource requests and limits and readiness and liveness probes on `/health`; the Service exposes port 80 inside the cluster and forwards to port 9696 of the pods. Delete the cluster with `kind delete cluster --name review-triage-v02`.
 
 **Evidence of the deployment** (screenshots taken on my machine):
 
@@ -172,9 +202,11 @@ Other analyses in the notebook: the words that push towards each class, the depe
 
 - All reviews come from one Brazilian shop between January and May 2018. Vocabulary, products and habits change, so the model should be checked on recent data before real use.
 - The target is a yes/no answer that sometimes contradicts the text of the review, so the achievable score is below 1.
+- The model returns an estimated probability, not a frequency or a cause. The term weights show associations learned from the training data; they do not prove that a word or expression caused the customer's answer.
+- The priority flag uses the validation threshold 0.4485 (44.85%). The four bands are a reading aid built around that threshold, not four separately calibrated models; if a team changes the threshold, the band boundaries and flag should be reviewed together.
 - The group check (gender, state) is descriptive, on one test split, and says nothing about intersections of groups.
-- Docker and kind could not be run in the environment where the code was written; they were run on my own machine (see the screenshots in `images/`).
+- Docker and kind were run on my machine (see the screenshots in `images/`); they were not run in the environment where the code was written.
 
 ## 9. Credits
 
-Data: B2W Digital, [B2W-Reviews01](https://github.com/americanas-tech/b2w-reviews01), CC BY-NC-SA 4.0. Libraries: scikit-learn, XGBoost, pandas, FastAPI, uvicorn, seaborn, wordcloud. Course: [DataTalks.Club Machine Learning Zoomcamp](https://github.com/DataTalksClub/machine-learning-zoomcamp).
+Data: B2W Digital, [B2W-Reviews01](https://github.com/americanas-tech/b2w-reviews01), CC BY-NC-SA 4.0. The frequent titles, counts and short review examples shown in the web page are derived from this dataset; the complete CSV is not redistributed, the examples preserve the original wording (including typos) and are used non-commercially under the same license. Libraries: scikit-learn, XGBoost, pandas, FastAPI, uvicorn, seaborn, wordcloud. Course: [DataTalks.Club Machine Learning Zoomcamp](https://github.com/DataTalksClub/machine-learning-zoomcamp).

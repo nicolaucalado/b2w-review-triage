@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: review-triage
-          image: review-triage:v1
+          image: review-triage:v0.2.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 9696
